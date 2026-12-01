@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BarberShop Pro</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#1f2937;--mu:#6b7280;--bd:#e5e7eb;--g:#107c41;--gl:#e6f4ec;--r:#c0392b;--y:#fff4cc;--rd:#fde2df}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--tx:#f3f4f6;--mu:#9ca3af;--bd:#374151;--g:#34b36b;--gl:#183a2a;--r:#e55;--y:#4a3f10;--rd:#4a1f1b}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--g);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}header .rt{font-size:13px}header input{width:76px}
+nav{display:flex;background:var(--card);border-bottom:1px solid var(--bd);overflow-x:auto;position:sticky;top:0;z-index:5}
+nav button{border:0;background:none;padding:12px 16px;cursor:pointer;color:var(--tx);white-space:nowrap}
+nav button.on{border-bottom:3px solid var(--g);font-weight:700;color:var(--g)}
+main{padding:14px;max-width:1150px;margin:auto}
+table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:7px 9px;border-bottom:1px solid var(--bd);text-align:left}th{background:var(--gl);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+td.n,th.n{text-align:right}.w{overflow-x:auto;border:1px solid var(--bd);border-radius:8px}
+input,select,button,textarea{font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx)}
+button{cursor:pointer}button.p{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}button.d{color:var(--r)}button:disabled{opacity:.45;cursor:not-allowed}
+.bar{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap;align-items:center}.bar .sp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px;color:var(--mu)}.k b{display:block;font-size:21px;color:var(--g);margin-top:2px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.g2.pos{grid-template-columns:1.2fr 1fr}@media(max-width:820px){.g2,.g2.pos{grid-template-columns:1fr}}
+.cd{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px}.cd h3{margin:0 0 8px;font-size:15px}
+.low{background:var(--y)}.out{background:var(--rd)}.tag{font-size:11px;background:var(--gl);color:var(--g);padding:2px 6px;border-radius:10px}
+.tot{font-size:22px;font-weight:700;margin:8px 0}.mu{color:var(--mu)}
+dialog{border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);padding:18px;width:min(420px,94vw)}dialog::backdrop{background:#0007}
+dialog label{display:block;margin:8px 0 2px;font-size:12px;color:var(--mu)}dialog input,dialog select{width:100%}dialog .bar{margin:14px 0 0;justify-content:flex-end}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none;z-index:99}#toast.on{opacity:1}
+.ban{background:var(--y);padding:8px 14px;text-align:center}
+#tk{display:none}@media print{body>*{display:none!important}#tk{display:block!important;font:12px/1.25 monospace;white-space:pre}}
+</style></head><body>
+<header><h1>💈 <span id="shop"></span></h1><label class="rt">1 US$ = L <input id="rate" type="number" step="0.01" min="0"></label></header>
+<div id="ban"></div><nav id="nav"></nav><main id="m"></main><div id="tk"></div><dialog id="dg"></dialog><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),L=n=>'L '+(+n||0).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const now=()=>new Date().toLocaleString('sv'),dOff=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv')};
+let S,tab='res',per='today',cart=[],q='',cat='',hq='',pay='Efectivo',disc=0,cash=0;
+const DEF=()=>({rate:24.75,np:23,ns:14,shop:'BARBERIA PRO',lastBk:null,products:[{id:22,sku:'BAR-257',name:'cera axe',brand:'Suavecito',cat:'Pomadas y Ceras',cost:60,price:165,stock:25,min:10}],
+sales:[{id:12,date:'2026-10-30 11:43:15',pay:'Efectivo',disc:0,items:[{n:'maquina de cortar',q:2,c:135,p:280},{n:'cera axe',q:8,c:60,p:165}]},{id:13,date:'2026-10-30 11:45:10',pay:'Tarjeta',disc:0,items:[{n:'cera axe',q:12,c:60,p:165}]}]});
+let REV=0,tmr=null,chain=Promise.resolve();
+const save=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{tmr=null;chain=chain.then(push)},120)};
+async function push(){try{const r=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({rev:REV,state:S})}),j=await r.json();
+if(r.status==401)return location.reload();if(r.status==409){S=j.state;REV=j.rev;draw();alert('Otro equipo hizo cambios al mismo tiempo. Se cargaron los datos más recientes: revisa y repite tu última acción.')}else if(r.ok)REV=j.rev;else throw 0}catch(e){toast('⚠️ No se pudo guardar: ¿el servidor sigue abierto?')}}
+async function load(){const r=await fetch('/api/state');if(r.status==401)throw'auth';const j=await r.json();S=j.state;REV=j.rev}
+const toast=m=>{const t=$('#toast');t.textContent=m;t.className='on';setTimeout(()=>t.className='',2200)};
+const tot=s=>s.items.reduce((a,i)=>a+i.q*i.p,0)-(s.disc||0),cst=s=>s.items.reduce((a,i)=>a+i.q*i.c,0),pr=s=>tot(s)-cst(s);
+const inP=(s,p)=>p=='all'||(p=='today'?s.date.slice(0,10)==dOff(0):p=='week'?s.date.slice(0,10)>=dOff(-6):s.date.slice(0,7)==dOff(0).slice(0,7));
+const PL={today:'Hoy',week:'Últimos 7 días',month:'Este mes',all:'Todo'};
+const perSel=f=>`<select onchange="${f}(this.value)">${Object.entries(PL).map(([k,v])=>`<option value="${k}" ${k==per?'selected':''}>${v}</option>`).join('')}</select>`;
+const T={res:'📊 Resumen',pos:'🛒 Venta',inv:'📦 Inventario',his:'🧾 Historial',aj:'⚙️ Ajustes'};
+function draw(){$('#shop').textContent=S.shop;$('#rate').value=S.rate;
+$('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';draw()">${v}</button>`).join('');
+const d=S.lastBk?(Date.now()-new Date(S.lastBk))/864e5:99;$('#ban').innerHTML=0?`<div class="ban">⚠️ ${S.lastBk?'Hace '+Math.floor(d)+' días sin respaldo.':'Aún no has hecho un respaldo.'} <button onclick="bk()">Descargar respaldo</button></div>`:'';
+$('#m').innerHTML=({res,pos,inv,his,aj})[tab]();if(tab=='inv')ti();if(tab=='pos')pl();if(tab=='his')th()}
+$('#rate').onchange=e=>{S.rate=+e.target.value||24.75;save();draw()};
+/* ---------- modal ---------- */
+function form(title,fs,ok,label='Guardar'){const dg=$('#dg');dg.innerHTML=`<h3 style="margin:0">${title}</h3>${fs.map(f=>`<label>${f.l}</label>${f.o?`<select id="f_${f.k}">${f.o.map(o=>`<option ${o==f.v?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="f_${f.k}" type="${f.t||'text'}" step="any" ${f.t=='number'?'min="0"':''} value="${esc(f.v)}" ${f.list?'list="dl"':''}>`}`).join('')}
+<datalist id="dl">${[...new Set(S.products.map(p=>p.cat))].map(c=>`<option>${esc(c)}</option>`).join('')}</datalist>
+<div class="bar"><button onclick="$('#dg').close()">Cancelar</button><button class="p" id="okb">${label}</button></div>`;
+$('#okb').onclick=()=>{const v={};fs.forEach(f=>v[f.k]=f.t=='number'?+$('#f_'+f.k).value:$('#f_'+f.k).value.trim());if(ok(v)!==false)dg.close()};dg.showModal()}
+/* ---------- resumen ---------- */
+function res(){const ss=S.sales.filter(s=>inP(s,per)),ing=ss.reduce((a,s)=>a+tot(s),0),gan=ss.reduce((a,s)=>a+pr(s),0),u=ss.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.q,0),0);
+const k=(t,v,x='')=>`<div class="k">${t}<b>${v}</b>${x}</div>`,pp=S.products.filter(p=>!p.svc);
+const top={};ss.forEach(s=>s.items.forEach(i=>{const t=top[i.n]||(top[i.n]={q:0,r:0,g:0});t.q+=i.q;t.r+=i.q*i.p;t.g+=i.q*(i.p-i.c)}));
+const tl=Object.entries(top).sort((a,b)=>b[1].g-a[1].g).slice(0,6),by={};ss.forEach(s=>by[s.pay]=(by[s.pay]||0)+tot(s));
+const days=[...Array(7)].map((_,i)=>{const d=dOff(i-6),v=S.sales.filter(s=>s.date.slice(0,10)==d);return{d:d.slice(5),i:v.reduce((a,s)=>a+tot(s),0),g:v.reduce((a,s)=>a+pr(s),0)}}),mx=Math.max(1,...days.map(d=>d.i));
+const chart=`<svg viewBox="0 0 350 150" width="100%">${days.map((d,i)=>{const x=i*50+8,h=d.i/mx*105,g=Math.max(0,d.g)/mx*105;return`<rect x="${x}" y="${120-h}" width="16" height="${h}" fill="var(--g)" opacity=".4"/><rect x="${x+17}" y="${120-g}" width="16" height="${g}" fill="var(--g)"/><text x="${x+16}" y="136" font-size="10" text-anchor="middle" fill="var(--mu)">${d.d}</text>${d.i?`<text x="${x+16}" y="${114-h}" font-size="9" text-anchor="middle" fill="var(--mu)">${Math.round(d.i)}</text>`:''}`}).join('')}</svg>`;
+const low=pp.filter(p=>p.stock<=p.min);
+return `<div class="bar"><b>Periodo:</b>${perSel('sp')}</div><div class="kpis">${k('Ingresos',L(ing),`<span class="mu">≈ $${(ing/S.rate).toFixed(2)}</span>`)}${k('Ganancia neta',L(gan))}${k('Margen',ing?(gan/ing*100).toFixed(1)+'%':'0%')}${k('Ventas / Unidades',ss.length+' / '+u)}${k('Ticket promedio',L(ss.length?ing/ss.length:0))}${k('Valor inventario',L(pp.reduce((a,p)=>a+p.stock*p.cost,0)),`<span class="mu">venta: ${L(pp.reduce((a,p)=>a+p.stock*p.price,0))}</span>`)}</div>
+<div class="g2"><div class="cd"><h3>Últimos 7 días <span class="mu" style="font-weight:400">(claro: ingresos · oscuro: ganancia)</span></h3>${chart}</div>
+<div class="cd"><h3>Por forma de pago</h3>${Object.entries(by).map(([p,v])=>`<div class="bar"><span style="width:110px">${p}</span><div style="flex:1;background:var(--gl);border-radius:4px"><div style="width:${v/ing*100}%;background:var(--g);height:14px;border-radius:4px"></div></div><b>${L(v)}</b></div>`).join('')||'<span class="mu">Sin ventas en el periodo</span>'}</div></div>
+<div class="g2"><div class="cd"><h3>Más rentables</h3><table><tr><th>Producto</th><th class="n">Uds</th><th class="n">Ganancia</th></tr>${tl.map(([n,t])=>`<tr><td>${esc(n)}</td><td class="n">${t.q}</td><td class="n">${L(t.g)}</td></tr>`).join('')||'<tr><td colspan=3 class="mu">Sin datos</td></tr>'}</table></div>
+<div class="cd"><h3>⚠️ Stock bajo o agotado</h3><table>${low.map(p=>`<tr class="${p.stock<=0?'out':'low'}"><td>${esc(p.name)}</td><td class="n">${p.stock} / mín ${p.min}</td><td><button onclick="rst(${p.id})">+ Stock</button></td></tr>`).join('')||'<tr><td class="mu">Todo en orden ✅</td></tr>'}</table></div></div>`}
+const sp=v=>{per=v;draw()};
+/* ---------- inventario ---------- */
+function inv(){const cs=[...new Set(S.products.map(p=>p.cat))].sort();return `<div class="bar"><input placeholder="Buscar nombre, SKU, marca..." value="${esc(q)}" oninput="q=this.value;ti()" style="flex:1;min-width:180px">
+<select onchange="cat=this.value;ti()"><option value="">Todas las categorías</option>${cs.map(c=>`<option ${c==cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+<button class="p" onclick="ep()">+ Producto</button><button onclick="ep(0,1)">+ Servicio</button></div><div class="w"><table id="it"></table></div>`}
+function ti(){const x=q.toLowerCase(),ps=S.products.filter(p=>(!cat||p.cat==cat)&&(p.name+p.sku+p.brand+p.cat).toLowerCase().includes(x));
+$('#it').innerHTML=`<tr><th>SKU</th><th>Nombre</th><th>Categoría</th><th class="n">Costo</th><th class="n">Precio</th><th class="n">Margen</th><th class="n">Stock</th><th></th></tr>`+(ps.map(p=>`<tr class="${p.svc?'':p.stock<=0?'out':p.stock<=p.min?'low':''}"><td>${esc(p.sku)}</td><td>${esc(p.name)} <span class="mu">${esc(p.brand)}</span> ${p.svc?'<span class="tag">servicio</span>':''}</td><td>${esc(p.cat)}</td><td class="n">${L(p.cost)}</td><td class="n">${L(p.price)}</td>
+<td class="n">${p.price?((p.price-p.cost)/p.price*100).toFixed(0):0}%</td><td class="n">${p.svc?'—':(p.stock<=0?'🔴 ':p.stock<=p.min?'🟡 ':'🟢 ')+p.stock}</td><td style="white-space:nowrap">${p.svc?'':`<button onclick="rst(${p.id})">+</button> `}<button onclick="ep(${p.id})">✏️</button> <button class="d" onclick="dp(${p.id})">🗑</button></td></tr>`).join('')||'<tr><td colspan=8 class="mu">Sin resultados</td></tr>')}
+function ep(id,svc){const p=S.products.find(x=>x.id==id),n=!p,o=p||{sku:(svc?'SRV-':'BAR-')+(100+S.np),name:'',brand:'',cat:svc?'Servicios':'',cost:0,price:0,stock:0,min:5,svc:!!svc};
+const f=[{k:'name',l:'Nombre',v:o.name},{k:'sku',l:'SKU / código',v:o.sku},{k:'cat',l:'Categoría',v:o.cat,list:1}];if(!o.svc)f.push({k:'brand',l:'Marca',v:o.brand});
+f.push({k:'cost',l:o.svc?'Costo (insumos) L':'Costo L',t:'number',v:o.cost},{k:'price',l:'Precio de venta L',t:'number',v:o.price});if(!o.svc)f.push({k:'stock',l:'Stock',t:'number',v:o.stock},{k:'min',l:'Stock mínimo',t:'number',v:o.min});
+form(n?'Nuevo '+(o.svc?'servicio':'producto'):'Editar',f,v=>{if(!v.name||!v.cat)return alert('Nombre y categoría son obligatorios'),false;if(S.products.some(x=>x.sku==v.sku&&x!=p))return alert('Ese SKU ya existe'),false;
+if(n)S.products.push({...o,...v,id:S.np++});else Object.assign(p,v);save();draw();toast('Guardado')})}
+function rst(id){const p=S.products.find(x=>x.id==id);form('Agregar stock: '+esc(p.name),[{k:'n',l:'Unidades que entran',t:'number',v:1}],v=>{p.stock+=Math.round(v.n);save();draw();toast('Stock actualizado')},'Agregar')}
+function dp(id){const p=S.products.find(x=>x.id==id);if(confirm('¿Eliminar "'+p.name+'"? Las ventas pasadas se conservan.')){S.products=S.products.filter(x=>x.id!=id);save();draw()}}
+/* ---------- venta ---------- */
+function pos(){const sub=cart.reduce((a,i)=>a+i.q*i.p,0),t=Math.max(0,sub-disc);
+return `<div class="g2 pos"><div class="cd"><h3>Productos y servicios</h3><input id="pq" placeholder="Buscar o escribir SKU y Enter..." value="${esc(q)}" oninput="q=this.value;pl()" onkeydown="if(event.key=='Enter')pe()" style="width:100%;margin-bottom:8px" autofocus><div class="w" style="max-height:420px;overflow:auto"><table id="pt"></table></div></div>
+<div class="cd"><h3>Ticket</h3><table>${cart.map((i,x)=>`<tr><td><button onclick="cq(${x},-1)">−</button> ${i.q} <button onclick="cq(${x},1)">+</button></td><td>${esc(i.n)}</td><td class="n">${L(i.q*i.p)}</td></tr>`).join('')||'<tr><td class="mu">Agrega productos…</td></tr>'}</table>
+<div class="bar" style="margin-top:10px"><label>Descuento L <input type="number" min="0" value="${disc||''}" style="width:90px" oninput="disc=+this.value||0;ct()"></label>
+<select onchange="pay=this.value;draw()">${['Efectivo','Tarjeta','Transferencia'].map(p=>`<option ${p==pay?'selected':''}>${p}</option>`).join('')}</select></div>
+<div class="tot">Total: ${L(t)} <span class="mu" style="font-size:13px">≈ $${(t/S.rate).toFixed(2)}</span></div>
+${pay=='Efectivo'?`<div class="bar"><label>Recibido L <input type="number" min="0" value="${cash||''}" style="width:110px" oninput="cash=+this.value||0;ct()"></label><b id="chg"></b></div>`:''}
+<div class="bar"><button class="p" onclick="sell()" ${cart.length?'':'disabled'}>✅ Cobrar e imprimir</button><button onclick="cart=[];disc=cash=0;draw()" ${cart.length?'':'disabled'}>Vaciar</button></div></div></div>`}
+const ct=()=>{const t=Math.max(0,cart.reduce((a,i)=>a+i.q*i.p,0)-disc),e=$('#chg');if(e)e.textContent=cash?(cash>=t?'Cambio: '+L(cash-t):'Falta: '+L(t-cash)):'';document.querySelector('.tot').firstChild.textContent='Total: '+L(t)+' '};
+function pl(){const x=q.toLowerCase();$('#pt').innerHTML=S.products.filter(p=>(p.svc||p.stock>0)&&(p.name+p.sku+p.brand).toLowerCase().includes(x)).map(p=>`<tr style="cursor:pointer" onclick="ad(${p.id})"><td>${esc(p.name)} ${p.svc?'<span class="tag">servicio</span>':''}<br><span class="mu">${esc(p.sku)} ${esc(p.brand)}</span></td><td class="n">${L(p.price)}</td><td class="n mu">${p.svc?'':p.stock}</td></tr>`).join('')||'<tr><td class="mu">Sin resultados</td></tr>'}
+function pe(){const x=q.trim().toLowerCase(),m=S.products.filter(p=>(p.svc||p.stock>0)&&(p.sku.toLowerCase()==x||p.name.toLowerCase().includes(x)));if(m.length==1){ad(m[0].id);q='';draw();$('#pq').focus()}}
+function ad(id){const p=S.products.find(x=>x.id==id),c=cart.find(i=>i.id==id);if(!p.svc&&(c?c.q:0)+1>p.stock)return toast('Stock insuficiente');c?c.q++:cart.push({id,n:p.name,q:1,c:p.cost,p:p.price,svc:p.svc});const f=document.activeElement.id=='pq';draw();if(f)$('#pq').focus()}
+function cq(x,d){const i=cart[x],p=S.products.find(p=>p.id==i.id);if(d>0&&!i.svc&&i.q+1>p.stock)return toast('Stock insuficiente');i.q+=d;if(i.q<1)cart.splice(x,1);draw()}
+function sell(){const sub=cart.reduce((a,i)=>a+i.q*i.p,0);if(disc>sub)return alert('El descuento supera el total');const t=sub-disc;if(pay=='Efectivo'&&cash&&cash<t)return alert('El efectivo recibido no alcanza');
+const s={id:S.ns++,date:now(),pay,disc,cash:pay=='Efectivo'?cash:0,items:cart.map(({id,n,q,c,p})=>({id,n,q,c,p}))};
+cart.forEach(i=>{const p=S.products.find(x=>x.id==i.id);if(p&&!p.svc)p.stock-=i.q});S.sales.push(s);cart=[];disc=cash=0;q='';save();draw();toast('Venta #'+s.id+' registrada');tk(s)}
+function tk(s){const W=40,c=t=>' '.repeat(Math.max(0,(W-t.length)>>1))+t,r=(a,b)=>a.slice(0,W-b.length-1).padEnd(W-b.length)+b,l='='.repeat(W),t=tot(s);
+$('#tk').textContent=[l,c(S.shop),c('Honduras, C.A.'),l,'Ticket #'+String(s.id).padStart(6,'0'),'Fecha: '+s.date,'Pago:  '+s.pay,'-'.repeat(W),...s.items.map(i=>r(i.q+' x '+i.n,L(i.q*i.p))),'-'.repeat(W),
+...(s.disc?[r('Descuento','-'+L(s.disc))]:[]),r('TOTAL',L(t)),r('Total USD','$'+(t/S.rate).toFixed(2)),...(s.cash?[r('Efectivo',L(s.cash)),r('Cambio',L(s.cash-t))]:[]),l,c('Gracias por su preferencia!'),''].join('\n');window.print()}
+/* ---------- historial ---------- */
+function his(){return `<div class="bar"><b>Periodo:</b>${perSel('sph')}<input placeholder="Buscar producto, pago, #..." value="${esc(hq)}" oninput="hq=this.value;th()" style="flex:1;min-width:160px"><button onclick="csv('v')">Exportar CSV</button></div><div class="w"><table id="ht"></table></div>`}
+const sph=v=>{per=v;draw()};
+function th(){const x=hq.toLowerCase(),ss=S.sales.filter(s=>inP(s,per)&&(s.id+s.pay+s.items.map(i=>i.n).join()).toLowerCase().includes(x)).reverse();
+$('#ht').innerHTML=`<tr><th>#</th><th>Fecha</th><th>Pago</th><th>Artículos</th><th class="n">Total</th><th class="n">Ganancia</th><th></th></tr>`+(ss.map(s=>`<tr><td>${s.id}</td><td>${s.date}</td><td>${s.pay}</td><td>${s.items.map(i=>i.q+'× '+esc(i.n)).join(', ')}</td><td class="n">${L(tot(s))}</td><td class="n">${L(pr(s))}</td><td style="white-space:nowrap"><button onclick="tk(S.sales.find(x=>x.id==${s.id}))">🖨</button> <button class="d" onclick="ds(${s.id})">🗑</button></td></tr>`).join('')||'<tr><td colspan=7 class="mu">Sin ventas</td></tr>')+(ss.length?`<tr><th colspan=4>Total (${ss.length} ventas)</th><th class="n">${L(ss.reduce((a,s)=>a+tot(s),0))}</th><th class="n">${L(ss.reduce((a,s)=>a+pr(s),0))}</th><th></th></tr>`:'')}
+function ds(id){const s=S.sales.find(x=>x.id==id);if(!confirm('¿Eliminar la venta #'+id+'?'))return;if(confirm('¿Devolver las unidades al inventario?'))s.items.forEach(i=>{const p=S.products.find(p=>p.id==i.id);if(p&&!p.svc)p.stock+=i.q});S.sales=S.sales.filter(x=>x.id!=id);save();draw();toast('Venta eliminada')}
+/* ---------- ajustes / datos ---------- */
+function aj(){return `<div class="g2"><div class="cd"><h3>Negocio <button onclick="fetch('/api/logout',{method:'POST'}).then(()=>location.reload())" style="float:right;font-size:12px">Cerrar sesión</button></h3><label class="mu">Nombre en tickets</label><input value="${esc(S.shop)}" onchange="S.shop=this.value||'BARBERIA PRO';save();draw()" style="width:100%"></div>
+<div class="cd"><h3>Datos</h3><div class="bar"><button class="p" onclick="bk()">⬇ Descargar respaldo</button><button onclick="$('#f').click()">⬆ Restaurar respaldo</button></div><div class="bar"><button onclick="csv('i')">CSV inventario</button><button onclick="csv('v')">CSV ventas</button></div>
+<p class="mu">Los datos se guardan en el servidor (carpeta data/barberia.db) y se hace una copia diaria en data/backups/. Aun así, descarga un respaldo de vez en cuando.</p><button class="d" onclick="rz()">Borrar todos los datos</button></div></div><input type="file" id="f" accept=".json" hidden onchange="rs(this)">`}
+function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
+function bk(){S.lastBk=new Date().toISOString();save();dl('respaldo_barberia_'+dOff(0)+'.json',JSON.stringify(S),'application/json');draw()}
+function rs(el){const f=el.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;if(!confirm('Esto reemplaza los datos actuales. ¿Continuar?'))return;S=d;save();draw();toast('Respaldo restaurado')}).catch(()=>alert('Archivo inválido'))}
+const cq2=a=>a.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+function csv(t){const h='\ufeff';t=='i'?dl('inventario.csv',h+cq2([['SKU','Producto','Marca','Categoria','Costo','Precio','Stock'],...S.products.map(p=>[p.sku,p.name,p.brand,p.cat,p.cost,p.price,p.svc?'servicio':p.stock])]),'text/csv')
+:dl('ventas.csv',h+cq2([['Ticket','Fecha','Pago','Articulos','Descuento','Total','Ganancia'],...S.sales.filter(s=>inP(s,per)).map(s=>[s.id,s.date,s.pay,s.items.map(i=>i.q+'x '+i.n).join('; '),s.disc||0,tot(s),pr(s)])]),'text/csv')}
+function rz(){if(confirm('¿Borrar TODO (productos y ventas)?')&&prompt('Escribe BORRAR para confirmar')=='BORRAR'){S={...DEF(),products:[],sales:[],np:1,ns:1};save();draw()}}
+load().then(draw).catch(e=>{if(e==='auth')return lg();$('#m').innerHTML='<div class="cd"><h3>No hay conexión con el servidor</h3>Abre el sistema con <b>iniciar.bat</b> y entra a <b>http://localhost:3000</b>.</div>'});
+function lg(){$('#nav').innerHTML='';$('#m').innerHTML='<div class="cd" style="max-width:320px;margin:40px auto;text-align:center"><h3>🔒 Ingresa el PIN</h3><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" style="width:100%;text-align:center;font-size:20px" onkeydown="if(event.key==\'Enter\')lgo()"><p id="le" style="color:var(--r)"></p><button class="p" onclick="lgo()">Entrar</button></div>';$('#pin').focus()}
+async function lgo(){const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('#pin').value})});if(r.ok)return location.reload();$('#le').textContent=(await r.json()).error;$('#pin').value=''}
+setInterval(async()=>{if($('#dg').open||tmr)return;try{const j=await(await fetch('/api/rev')).json();if(j.rev!==REV){await load();draw()}}catch(e){}},12000);
+</script></body></html>

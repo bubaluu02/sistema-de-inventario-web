@@ -1,0 +1,12 @@
+BARBERSHOP PRO - Version con servidor y base de datos SQLite
+=============================================================
+INSTALAR (una sola vez): instala Node.js LTS (22.13 o superior) desde https://nodejs.org
+USAR: doble clic en iniciar.bat -> se abre http://localhost:3000. No cierres la ventana negra.
+OTROS EQUIPOS / CELULAR: en la misma WiFi, abre la direccion "Otros equipos" que muestra la ventana negra.
+  (Windows pedira permiso de firewall la primera vez: acepta en "Redes privadas".)
+DATOS: data/barberia.db (mismo esquema que el programa en C++; se cargaron tus productos y ventas).
+COPIAS: se crea una copia diaria en data/backups/. Copia la carpeta data/ a un USB de vez en cuando.
+OFFLINE SIN INSTALAR NADA: version_offline/barberia_pos.html (datos solo en ese navegador).
+PIN: la primera vez que arranca se crea un PIN de 6 digitos y se muestra en la ventana negra. Cada dispositivo lo pide una vez (queda guardado 30 dias).
+  Para cambiarlo: edita data/pin.txt y reinicia (vacio = sin PIN). Tras 5 intentos fallidos se bloquea 1 minuto.
+  Aviso: el PIN protege el acceso, pero la conexion no va cifrada: usalo solo en tu red local.
